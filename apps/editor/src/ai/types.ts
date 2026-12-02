@@ -5,15 +5,18 @@ export interface AgentResult {
   ops: Op[];
 }
 
+export type ChatPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  content: string | ChatPart[];
 }
 
 export interface ProviderRequest {
-  apiKey: string;
+  apiKey?: string;
   model: string;
   messages: ChatMessage[];
+  designId?: string;
   signal?: AbortSignal;
 }
 

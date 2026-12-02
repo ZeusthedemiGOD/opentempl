@@ -9,9 +9,11 @@ import { duplicateDesign, importDesign, deleteDesign } from '../io/designs';
 import { pickFiles, importFiles } from '../io/upload';
 import { usePeers } from '../collab/collab';
 import { SyncStatus } from './SyncStatus';
+import { CloudSyncStatus } from '../cloud/CloudSyncStatus';
 import { saveVersion } from '../io/versions';
 import { isDark, toggleTheme } from '../ui/theme';
 import { setSharing, sharingOn } from '../stats/client';
+import { PANEL_ITEMS } from './Rail';
 
 // On a phone the bar keeps only what fits; the rest moves into the File menu.
 function useNarrow() {
@@ -34,6 +36,7 @@ export function TopBar() {
   const canUndo = useUndoState();
   const showRulers = useUI((s) => s.showRulers);
   const file = usePopover();
+  const panels = usePopover();
   const peers = usePeers();
 
   const present = () => editor.ui.set({ presenting: true, presentStart: editor.s.pageOrder.indexOf(editor.state.activePageId ?? '') });
@@ -140,6 +143,11 @@ export function TopBar() {
       <button className="btn" onClick={file.toggle}>
         <span className="btn-label">File</span> <Icon name="chevron-down" size={12} />
       </button>
+      {narrow ? (
+        <button className="icon-btn topbar-panels" title="Panels" onClick={panels.toggle}>
+          <Icon name="menu" />
+        </button>
+      ) : null}
       <button className="btn topbar-wide" onClick={() => editor.openPanel('resize')}>
         <Icon name="resize" /> <span className="btn-label">Resize</span>
       </button>
@@ -167,6 +175,7 @@ export function TopBar() {
         <Icon name="check" size={12} /> On this device
       </span>
       <SyncStatus />
+      <CloudSyncStatus />
       <div className="spacer" />
       <span className="size-chip">{size}</span>
       {peers.length ? (
@@ -207,6 +216,18 @@ export function TopBar() {
       {file.anchor ? (
         <Popover anchor={file.anchor} onClose={file.close} className="menu">
           <Menu items={fileItems} onClose={file.close} />
+        </Popover>
+      ) : null}
+      {panels.anchor ? (
+        <Popover anchor={panels.anchor} onClose={panels.close} className="menu">
+          <Menu
+            items={PANEL_ITEMS.map((item) => ({
+              label: item.label,
+              icon: item.icon,
+              onClick: () => editor.openPanel(item.id),
+            }))}
+            onClose={panels.close}
+          />
         </Popover>
       ) : null}
     </header>

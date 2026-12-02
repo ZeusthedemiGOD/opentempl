@@ -1,6 +1,8 @@
 // OpenTempl service worker: keeps the editor, the library and the fonts it has
-// used available offline. Same origin files are served cache first and
-// refreshed in the background; Google Fonts are cached as they are fetched.
+// used available offline. Assets are served cache first and refreshed in the
+// background; Google Fonts are cached as they are fetched. The app shell is
+// the one exception: a navigation always asks the network first, so a fresh
+// deploy is never hidden behind an old copy of index.html.
 const CACHE = 'tavla-v1'; // legacy name kept on purpose, renaming it would drop users' offline cache
 
 self.addEventListener('install', (e) => {
@@ -24,9 +26,27 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === self.location.origin;
   const fonts = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (!sameOrigin && !fonts) return;
+
+  if (req.mode === 'navigate' && sameOrigin) {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) caches.open(CACHE).then((cache) => cache.put('./index.html', res.clone()));
+          return res;
+        })
+        .catch(() =>
+          caches
+            .match(req, { ignoreSearch: true })
+            .then((hit) => hit || caches.match('./index.html'))
+            .then((hit) => hit || new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain' } })),
+        ),
+    );
+    return;
+  }
+
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      let hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+      let hit = await cache.match(req);
       // A stylesheet loaded by <link> is cached opaque. Handing that to fetch() (which exports
       // use to embed fonts) fails, so CORS requests skip it and replace it with a readable copy.
       if (hit && hit.type === 'opaque' && req.mode === 'cors') hit = undefined;

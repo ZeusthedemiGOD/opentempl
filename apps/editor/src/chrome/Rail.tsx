@@ -3,7 +3,7 @@ import { useUI } from '../editor/hooks';
 import type { PanelId } from '../editor/state';
 import { Icon } from '../ui/icons';
 
-const ITEMS: { id: PanelId; label: string; icon: string }[] = [
+export const PANEL_ITEMS: { id: PanelId; label: string; icon: string }[] = [
   { id: 'ai', label: 'AI', icon: 'nav-ai' },
   { id: 'templates', label: 'Templates', icon: 'nav-templates' },
   { id: 'elements', label: 'Elements', icon: 'nav-elements' },
@@ -22,7 +22,7 @@ export function Rail() {
   const panel = useUI((s) => s.panel);
   return (
     <nav className="rail" aria-label="Panels">
-      {ITEMS.map((it) => (
+      {PANEL_ITEMS.map((it) => (
         <button
           key={it.id}
           className={`rail-item ${panel === it.id ? 'is-on' : ''}`}

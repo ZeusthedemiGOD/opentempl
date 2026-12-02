@@ -773,8 +773,30 @@ body {
     padding-bottom: 10px;
   }
   .home-top .home-nav,
-  .home-top .home-open {
+  .home-top .home-open,
+  .home-top .home-gh {
     display: none;
+  }
+  /* The header has one row: brand, cloud, start, menu. Nothing may push the
+     menu button off the edge of a small phone. */
+  .home-top {
+    gap: 6px;
+  }
+  .home-brand {
+    margin-right: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .home-brand span {
+    font-size: 19px;
+  }
+  .home-btn-more {
+    display: none;
+  }
+  .home-top .home-cloud {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
   }
   .home-top .home-menu-btn {
     display: grid;
@@ -873,4 +895,22 @@ body {
 }
 .home-foot-link:hover {
   color: var(--ink);
+}
+
+/* The cloud strip tells the user where their designs live and where to sign in. */
+.home-cloud-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.home-cloud-strip > .icon {
+  color: var(--cobalt);
+  flex: none;
+}
+.home-cloud-strip .btn {
+  height: 28px;
 }

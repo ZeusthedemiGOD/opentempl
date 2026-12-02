@@ -8,6 +8,9 @@ apps/editor/templates/shots/
 assets/raw/
 .vercel
 .env*
+!.env.example
+!.env.local.example
 
 # local working notes, never published
 .local-notes/
+.neon

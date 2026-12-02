@@ -13,10 +13,15 @@
     "build": "npm run build -w @opentempl/site && npm run build -w @opentempl/editor",
     "preview": "npx vite preview --outDir dist --port 4173",
     "typecheck": "npm run typecheck -w @opentempl/editor",
-    "test": "npm test -w @opentempl/editor"
+    "test": "npm test -w @opentempl/editor",
+    "db:local": "node scripts/pglite-server.mjs",
+    "storage:local": "node scripts/fake-s3.mjs",
+    "backend:local": "node scripts/pglite-server.mjs & node scripts/fake-s3.mjs & sleep 2 && echo \"local backend ready: postgres://postgres:postgres@127.0.0.1:5433/postgres?sslmode=disable and http://127.0.0.1:9876\""
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
     "@sparticuz/chromium": "^153.0.0",
     "puppeteer-core": "^25.16.0",
     "zod": "^4.6.7"

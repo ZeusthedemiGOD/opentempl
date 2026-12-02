@@ -23,6 +23,8 @@ export interface DesignEntry {
   pages: number;
   starred?: boolean;
   folder?: string;
+  cloudRevision?: number;
+  cloudSyncedAt?: number;
 }
 
 const listeners = new Set<() => void>();
@@ -156,6 +158,7 @@ export async function openDesign(id: string, opts: { joining?: boolean } = {}): 
       await saveEntry(doc).catch(() => {});
       await persistence.destroy();
       doc.destroy();
+      void import('../cloud/push').then((m) => m.pushIfCloud(id)).catch(() => {});
     },
   };
 }
@@ -190,4 +193,40 @@ export async function importDesign(file: File): Promise<string | null> {
   doc.assets.forEach((a) => assets.push(a));
   doc.destroy();
   return createDesign({ snapshot: snap, assets });
+}
+
+export async function getEntry(id: string): Promise<DesignEntry | undefined> {
+  return db.get<DesignEntry>('designs', id);
+}
+
+export async function designUpdate(id: string): Promise<Uint8Array | null> {
+  const ydoc = new Y.Doc();
+  const persistence = new IndexeddbPersistence(dbName(id), ydoc);
+  await persistence.whenSynced;
+  const update = Y.encodeStateAsUpdate(ydoc);
+  await persistence.destroy();
+  ydoc.destroy();
+  return update.length > 2 ? update : null;
+}
+
+export async function mergeDesignUpdate(id: string, update: Uint8Array): Promise<boolean> {
+  const ydoc = new Y.Doc();
+  const persistence = new IndexeddbPersistence(dbName(id), ydoc);
+  await persistence.whenSynced;
+  const missing = Y.diffUpdate(update, Y.encodeStateVector(ydoc));
+  const changed = missing.length > 2;
+  if (changed) {
+    Y.applyUpdate(ydoc, update);
+    const doc = new DesignDoc(ydoc);
+    await saveEntry(doc);
+    doc.destroy();
+  }
+  await persistence.destroy();
+  ydoc.destroy();
+  return changed;
+}
+
+export async function putThumb(id: string, blob: Blob) {
+  await db.set('thumbs', id, blob);
+  notify();
 }

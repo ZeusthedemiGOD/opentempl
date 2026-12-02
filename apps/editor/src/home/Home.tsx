@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Wordmark } from '../ui/Logo';
 import { Credit, GitHubLink, SHOW_SOURCE } from '../ui/Credit';
 import { REPO_URL } from '../links';
@@ -13,6 +13,9 @@ import { blended, byScore, loadTemplateIndex, thumbUrl, type TemplateEntry, type
 import { loadLooks, sampleUrl, type Look } from '../generate/looks';
 import { Subscribe } from '../ui/Subscribe';
 import { SHOW_USAGE_FROM, useUsage } from '../stats/client';
+import { CloudDialog } from '../cloud/CloudDialog';
+import { cloudReady, cloudSession, onCloudAuth, type CloudSession } from '../cloud/session';
+import { listCloud } from '../cloud/store';
 import './home.css';
 
 // Inside the desktop app the download page has nothing to offer.
@@ -69,6 +72,9 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
   const wallRef = useRef<HTMLElement>(null);
   const [onHero, setOnHero] = useState(true);
   const [menu, setMenu] = useState(false);
+  const [cloudOpen, setCloudOpen] = useState(false);
+  const [cloud, setCloud] = useState<CloudSession | null>(null);
+  const [cloudCount, setCloudCount] = useState(0);
   const openPicked = async () => {
     const [f] = await pickFiles('.opentempl,.tavla,.pdf,.pptx');
     if (f) openFile(f);
@@ -89,6 +95,18 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
     return () => ro.disconnect();
   }, []);
 
+  const cloudLoad = useCallback(
+    () =>
+      cloudSession()
+        .then((next) => {
+          setCloud(next);
+          return cloudReady(next) ? listCloud() : Promise.resolve([]);
+        })
+        .then((rows) => setCloudCount(rows.length))
+        .catch(() => {}),
+    [],
+  );
+
   useEffect(() => {
     document.title = 'OpenTempl';
     const load = () =>
@@ -98,9 +116,15 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
         if (!list.some((d) => d.starred)) setStarredOnly(false);
       });
     load();
+    const offDesigns = onDesignsChange(load) as () => void;
     loadTemplateIndex().then(setIndex);
+    cloudLoad();
     loadLooks().then(setLooks);
-    return onDesignsChange(load) as () => void;
+    const off = onCloudAuth(cloudLoad);
+    return () => {
+      off();
+      offDesigns();
+    };
   }, []);
 
   const filtered = useMemo(() => (designs ?? []).filter((d) => (!q || d.title.toLowerCase().includes(q.toLowerCase())) && (!starredOnly || d.starred)), [designs, q, starredOnly]);
@@ -148,16 +172,20 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
           <a href="#/generate">Generate</a>
           {DESKTOP_LINK ? <a href="/download">Desktop app</a> : null}
           <button onClick={() => document.getElementById('your-designs')?.scrollIntoView({ behavior: 'smooth' })}>Your designs</button>
+          <button onClick={() => setCloudOpen(true)}>Cloud</button>
         </nav>
         <div className="grow" />
         <span className="home-gh">
           <GitHubLink />
         </span>
+        <button className="btn btn-outline home-cloud" onClick={() => setCloudOpen(true)} title="Cloud sync">
+          <Icon name="cloud" />
+        </button>
         <button className="btn btn-outline home-open" onClick={openPicked}>
           <Icon name="folder" /> Open a file
         </button>
         <a className="btn btn-primary" href="#/start">
-          Start designing
+          Start<span className="home-btn-more"> designing</span>
         </a>
         <button className="home-menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <Icon name={menu ? 'close' : 'menu'} />
@@ -167,6 +195,7 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
             <button onClick={() => wallRef.current?.scrollIntoView({ behavior: 'smooth' })}>Templates</button>
             <a href="#/generate">Generate</a>
             <button onClick={() => document.getElementById('your-designs')?.scrollIntoView({ behavior: 'smooth' })}>Your designs</button>
+            <button onClick={() => setCloudOpen(true)}>Cloud</button>
             <button onClick={openPicked}>Open a file</button>
             {DESKTOP_LINK ? <a href="/download">Desktop app</a> : null}
             {SHOW_SOURCE ? (
@@ -272,7 +301,31 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
       <main>
         <section className="home-section" id="your-designs">
           <div className="home-section-head">
-            <h2>Your designs</h2>
+            <div>
+              <h2>Your designs</h2>
+              <div className="home-cloud-strip">
+                <Icon name="cloud" size={14} />
+                {!cloud || !cloud.configured ? (
+                  <span>The cloud backend is not switched on yet, so these are only the designs on this device.</span>
+                ) : !cloud.signedIn ? (
+                  <>
+                    <span>Sign in with your email and password to see your designs on every device.</span>
+                    <button className="btn btn-primary btn-sm" onClick={() => setCloudOpen(true)}>
+                      Sign in
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      Signed in as {cloud.email}. {cloudCount} {cloudCount === 1 ? 'design' : 'designs'} in the cloud.
+                    </span>
+                    <button className="btn btn-outline btn-sm" onClick={() => setCloudOpen(true)}>
+                      Open cloud
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
             <div className="row">
               {designs?.some((d) => d.starred) ? (
                 <div className="chips">
@@ -299,7 +352,15 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
               ))}
             </div>
           ) : (
-            <p className="home-none">{q ? `Nothing called “${q}”.` : 'No designs yet. Start from a template below, or drop a file anywhere on this page.'}</p>
+            <>
+              <p className="home-none">{q ? `Nothing called “${q}”.` : 'No designs yet. Start from a template below, or drop a file anywhere on this page.'}</p>
+              {!q && !designs?.length && window.location.hostname !== 'localhost' ? (
+                <p className="home-none">
+                  This page is open on <code>{window.location.hostname}</code>. Designs saved on <code>localhost</code> live in a different place in the browser, so open{' '}
+                  <code>http://localhost:5181</code> to see them.
+                </p>
+              ) : null}
+            </>
           )}
         </section>
 
@@ -389,6 +450,7 @@ export function Home({ jump }: { jump?: 'templates' } = {}) {
           <span>Drop an .opentempl file, PDF or PowerPoint file to open it</span>
         </div>
       ) : null}
+      {cloudOpen ? <CloudDialog onClose={() => { setCloudOpen(false); cloudLoad(); }} /> : null}
     </div>
   );
 }
